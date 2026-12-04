@@ -14,14 +14,23 @@ public class Room
 	public Room? South { get; private set; }
 	public Room? East { get; private set; }
 	public Room? West { get; private set; }
+	public bool IsLit { get; }
 
-	public Room(string name, string description)
+	public Room(string name, string description) : this(name, description, true)
+	{
+
+	}
+
+	public Room(string name, string description, bool isLit)
 	{
 		Name = name;
 		Description = description;
+		IsLit = isLit;
+
 	}
 
 	private readonly List<Item> _items = new List<Item>();
+
 	public IReadOnlyList<Item> Items => _items.AsReadOnly();
 
 	public void PlaceItem(Item item)
@@ -114,3 +123,4 @@ public class Room
 		}
 	}
 }
+
