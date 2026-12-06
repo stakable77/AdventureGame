@@ -1,4 +1,7 @@
+using AdventureGame;
+using static AdventureGame.ICommand;
 using static AdventureGame.Room;
+using System.Collections.Generic;
 
 namespace AdventureGame;
 
@@ -13,7 +16,7 @@ public class Program
 
 	public static void Main()
 	{
-		
+
 		Room entrance = new Room("Entrance", "A dry stone chamber with daylight spilling through the doorway.");
 		Room gallery = new Room("Gallery", "A long gallery lined with faded banners.");
 		Room archive = new Room("Archive", "An archive whose shelves hold dust-covered chronicles.", false);
@@ -29,7 +32,18 @@ public class Program
 		gallery.PlaceItem(copperRing);
 		archive.PlaceItem(brassToken);
 
+		Program.ShowRoom(archive);
+
 		Player player = new Player(entrance);
+
+		IReadOnlyList<ICommand> commands = new ICommand[]
+{
+	new GoCommand(),
+	new LookCommand(),
+	new TakeCommand(),
+	new DropCommand(),
+	new InventoryCommand()
+};
 
 		Console.WriteLine("Adventure Game — Darkness and Grue Lab");
 		Console.WriteLine($"Enter {GO} <direction>, {LOOK}, {TAKE} <item name>, {DROP} <item name>, {INVENTORY}, or {QUIT}.");
@@ -43,98 +57,66 @@ public class Program
 
 			if (normalized.Length == 0)
 			{
-				Console.WriteLine($"Enter {GO} <direction>, {LOOK}, {TAKE} <item name>, {DROP} <item name>, {INVENTORY}, or {QUIT}.");
+				Console.WriteLine($"Enter {GO} <direction>, {LOOK}, {TAKE} <item name>, " +
+					$"{DROP} <item name>, {INVENTORY}, or {QUIT}.");
 				continue;
 			}
 
 			string[] words = normalized.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-			string command = words[0];
+			string verb = words[0];
 			string target = words.Length > 1 ? string.Join(" ", words, 1, words.Length - 1) : "";
-			string? syntaxError = null;
 
-			// Phase 1: recognize the verb and check argument structure only.
-			if (command == QUIT || command == LOOK || command == INVENTORY)
+			if (verb == QUIT)
 			{
 				if (words.Length != 1)
 				{
-					syntaxError = $"{command} takes no arguments.";
+					Console.WriteLine($"{QUIT} takes no arguments.");
+					continue;
 				}
-			}
-			else if (command == GO)
-			{
-				if (words.Length != 2)
-				{
-					syntaxError = $"Use {GO} followed by one direction.";
-				}
-			}
-			else if (command == TAKE || command == DROP)
-			{
-				if (words.Length < 2)
-				{
-					syntaxError = $"Use {command} followed by an item name.";
-				}
-			}
-			else
-			{
-				syntaxError = $"Unknown command. Use {GO} <direction>, {LOOK}, {TAKE} <item name>, " +
-					$"{DROP} <item name>, {INVENTORY}, or {QUIT}.";
+
+				Console.WriteLine("You leave the dungeon.");
+				break;
 			}
 
-			if (syntaxError is not null)
+			ICommand? selected = FindCommand(verb, commands);
+
+			if (selected is null)
 			{
-				Console.WriteLine(syntaxError);
+				Console.WriteLine($"Unknown command. Use {GO} <direction>, {LOOK}, {TAKE} <item name>, " +
+					$"{DROP} <item name>, {INVENTORY}, or {QUIT}.");
 				continue;
 			}
 
-			// Phase 2: identify safe exceptions and resolve the Grue hazard.
-			bool safeInDarkness = command == QUIT || (command == GO && target == player.ReturnDirection);
-
-			if (!player.CurrentRoom.IsLit && !safeInDarkness)
+			if (!selected.HasValidArguments(words, out string syntaxMessage))
 			{
-				Console.WriteLine(DescribeGrueEncounter(command));
+				Console.WriteLine(syntaxMessage);
+				continue;
+			}
+
+			bool safeRetreat = verb == GO && target == player.ReturnDirection;
+
+			if (!player.CurrentRoom.IsLit && !safeRetreat)
+			{
+				Console.WriteLine(selected.DescribeInterruptedAttempt());
 				Console.WriteLine("A Grue devours you. You have been defeated.");
 				break;
 			}
 
-			// Phase 3: let existing domain operations decide normal success or failure.
-			if (command == QUIT)
-			{
-				Console.WriteLine("You leave the dungeon.");
-				break;
-			}
-			else if (command == LOOK)
-			{
-				ShowRoom(player.CurrentRoom);
-			}
-			else if (command == INVENTORY)
-			{
-				ShowInventory(player);
-			}
-			else if (command == GO)
-			{
-				bool moved = player.TryMove(target, out string message);
-				Console.WriteLine(message);
+			selected.Execute(player, target);
+		}
+	}
 
-				if (moved)
-				{
-					ShowRoom(player.CurrentRoom);
-				}
-				else
-				{
-					Console.WriteLine($"You remain in {player.CurrentRoom.Name}.");
-				}
-			}
-			else if (command == TAKE)
+	private static ICommand? FindCommand(string verb, IReadOnlyList<ICommand> commands)
+	{
+		foreach (ICommand candidate in commands)
+		{
+			if (candidate.Verb == verb)
 			{
-				player.TryTake(target, out string message);
-				Console.WriteLine(message);
-			}
-			else if (command == DROP)
-			{
-				player.TryDrop(target, out string message);
-				Console.WriteLine(message);
+				return candidate;
 			}
 		}
+
+		return null;
 	}
 
 	private static string DescribeGrueEncounter(string command)
