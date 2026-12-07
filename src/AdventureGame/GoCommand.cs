@@ -18,12 +18,14 @@ public class GoCommand : ICommand
 
 	public void Execute(Player player, string target)
 	{
+
 		bool moved = player.TryMove(target, out string message);
 		Console.WriteLine(message);
 
 		if (moved)
 		{
-			Program.ShowRoom(player.CurrentRoom);
+			Program.ShowRoom(player);
+
 		}
 		else
 		{

@@ -11,6 +11,12 @@ public class Player
 
 	public IReadOnlyList<Item> Inventory => _inventory.AsReadOnly();
 
+	public Item? FindItem(string itemName)
+	{
+		return _inventory.Find(item =>
+			string.Equals(item.Name, itemName, StringComparison.OrdinalIgnoreCase));
+	}
+
 
 	public bool TryTake(string itemName, out string message)
 	{
