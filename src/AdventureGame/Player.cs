@@ -66,7 +66,6 @@ public class Player
 		{
 			message = $"Unknown direction {direction}. Choose {NORTH}, {SOUTH}, {EAST}, or {WEST}.";
 			return false;
-
 		}
 
 		Room? destination = CurrentRoom.GetNeighbor(direction);
@@ -77,12 +76,25 @@ public class Player
 			return false;
 		}
 
-		ReturnDirection = Room.GetReciprocalDirection(direction);
+		Door? door = CurrentRoom.GetDoor(direction);
+
+		if (door is not null && !door.IsOpen)
+		{
+			message = $"The {door.Name} is closed. You cannot pass.";
+			return false;
+		}
+
+		ReturnDirection = direction switch
+		{
+			NORTH => SOUTH,
+			SOUTH => NORTH,
+			EAST => WEST,
+			WEST => EAST,
+			_ => throw new InvalidOperationException("Unsupported movement direction.")
+		};
 
 		CurrentRoom = destination;
 		message = $"You move {direction} to {CurrentRoom.Name}.";
 		return true;
-
-
 	}
 }
